@@ -509,7 +509,7 @@ async function runSmokeTest() {
     await captureSmoke('settings');
 
     // 关于与 GitHub Release 更新检查
-    await check('about-version', `document.querySelector('#aboutVersion').textContent`, '版本：v1.2.0');
+    await check('about-version', `document.querySelector('#aboutVersion').textContent === '版本：v${app.getVersion()}'`, true);
     await evalPage(`(async () => { document.querySelector('#btnCheckUpdate').click(); while (document.querySelector('#btnCheckUpdate').disabled) await new Promise((resolve) => setTimeout(resolve, 200)); return document.querySelector('#updateStatus').textContent; })()`);
     await check('update-check', `/当前已是最新版本|暂未发布 Release/.test(document.querySelector('#updateStatus').textContent)`, true);
     await evalPage(`document.querySelector('#aboutVersion').scrollIntoView({ block: 'center' })`);

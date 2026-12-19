@@ -421,33 +421,10 @@ body {
   flex: 0 0 auto;
 }
 
-.sync-range {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.sync-range label {
-  color: var(--text-muted);
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-
-.select-sm {
-  height: 30px;
-  max-width: none;
-  padding: 0 26px 0 8px;
-  border: none;
-  background-color: transparent;
-  box-shadow: none;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #2f4a72;
+.setting-select {
+  min-width: 140px;
+  max-width: 170px;
+  height: 36px;
 }
 
 /* ---------------- 按钮 ---------------- */

@@ -419,7 +419,7 @@ async function runSmokeTest() {
     await captureSmoke('home');
 
     // 手动同步时间范围：默认近 1 周，可改到近 1 个月并持久化
-    await check('manual-range-default', `document.querySelector('#manualRange').value`, 168);
+    await check('manual-range-default', `document.querySelector('#settingsManual #manualRange').value`, 168);
     await evalPage(`(() => { const el = document.querySelector('#manualRange'); el.value = '720'; el.dispatchEvent(new Event('change')); return el.value; })()`);
     await wait(400);
     await check('manual-range-saved', `state.settings.manualRangeHours`, 720);
@@ -619,6 +619,9 @@ async function runSmokeTest() {
     broadcast();
     await wait(300);
     await check('login-cleared', `state.logins.weibo.loggedIn`, false);
+    await evalPage(`document.querySelector('#settingsManual').scrollIntoView({ block: 'start' })`);
+    await wait(300);
+    await captureSmoke('settings-manual');
     // GUI 保存自定义公司（使用固定测试标题，避免实时新闻内容影响断言）
     store.data.items[0].title = '华为人事调整测试：张三调任消费者业务总裁';
     store.data.items[0].company = '未标注';

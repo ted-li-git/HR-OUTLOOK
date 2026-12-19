@@ -290,11 +290,6 @@ function renderHome() {
   syncBtn.classList.toggle('is-loading', Boolean(state.syncing));
   syncBtn.disabled = Boolean(state.syncing);
   $('btnSyncText').textContent = state.syncing ? '同步中…' : '立即同步';
-
-  const rangeSelect = $('manualRange');
-  const range = String((state.settings && state.settings.manualRangeHours) || 168);
-  if (rangeSelect.value !== range) rangeSelect.value = range;
-  rangeSelect.disabled = Boolean(state.syncing);
   renderLogs();
 }
 
@@ -541,6 +536,10 @@ function renderSettings() {
     ? `下次自动同步：${formatNextSync(state.nextSyncAt)}`
     : '自动同步已关闭，仍可随时手动同步';
   $('keywordPath').textContent = state.paths.keywordFile || '—';
+  const manualRange = String(settings.manualRangeHours || 168);
+  const rangeSelect = $('manualRange');
+  if (rangeSelect.value !== manualRange) rangeSelect.value = manualRange;
+  rangeSelect.disabled = Boolean(state.syncing);
   $('aboutVersion').textContent = `版本：v${state.version || '1.2.0'}`;
 
   const editingConfig = [$('keywordEditor'), $('companyEditor')].includes(document.activeElement);
@@ -777,7 +776,7 @@ async function handleSync() {
   renderHome();
   renderSidebar();
 
-  const result = await api.sync(Number($('manualRange').value) || 168);
+  const result = await api.sync(Number(state.settings && state.settings.manualRangeHours) || 168);
   try {
     state = await api.getState();
   } catch (err) {

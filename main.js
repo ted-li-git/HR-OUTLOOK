@@ -1,11 +1,12 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, shell, net } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, net, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
 const { Store } = require('./src/store');
 const { runSync } = require('./src/sync');
+const { LOGIN_SESSIONS, SESSION_PARTITIONS } = require('./src/platforms');
 
 const isSmokeTest = process.argv.includes('--smoke');
 const CHECK_INTERVAL = 30 * 1000;
@@ -67,8 +68,84 @@ function snapshot() {
     version: app.getVersion(),
     syncing,
     nextSyncAt: nextSyncAt(),
-    platformCount: platforms.length
+    platformCount: platforms.length,
+    logins: loginSnapshot()
   };
+}
+
+/** 读取登录态：Cookie 由系统加密后保存在本机持久化分区中 */
+async function loginStatus() {
+  const result = {};
+  for (const key of Object.keys(LOGIN_SESSIONS)) {
+    const target = LOGIN_SESSIONS[key];
+    let loggedIn = false;
+    try {
+      const ses = session.fromPartition(SESSION_PARTITIONS[key]);
+      const cookies = await ses.cookies.get({});
+      const names = new Set(cookies.map((cookie) => cookie.name));
+      loggedIn = target.cookies.some((name) => names.has(name));
+    } catch (err) {
+      loggedIn = false;
+    }
+    result[key] = { label: target.label, loggedIn };
+  }
+  lastLoginStatus = result;
+  return result;
+}
+
+function loginSnapshot() {
+  const cached = lastLoginStatus || {};
+  const result = {};
+  for (const key of Object.keys(LOGIN_SESSIONS)) {
+    result[key] = {
+      label: LOGIN_SESSIONS[key].label,
+      loggedIn: Boolean(cached[key] && cached[key].loggedIn)
+    };
+  }
+  return result;
+}
+
+let lastLoginStatus = null;
+let loginWindow = null;
+
+function openLoginWindow(key) {
+  const target = LOGIN_SESSIONS[key];
+  if (!target) throw new Error('未知的登录来源');
+  if (loginWindow && !loginWindow.isDestroyed()) {
+    loginWindow.focus();
+    return loginWindow;
+  }
+
+  loginWindow = new BrowserWindow({
+    width: 1000,
+    height: 780,
+    title: `登录 ${target.label}`,
+    parent: mainWindow && mainWindow.isVisible() ? mainWindow : undefined,
+    autoHideMenuBar: true,
+    backgroundColor: '#ffffff',
+    webPreferences: {
+      partition: SESSION_PARTITIONS[key],
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  loginWindow.loadURL(target.url);
+  loginWindow.on('closed', async () => {
+    loginWindow = null;
+    await loginStatus();
+    broadcast();
+  });
+  return loginWindow;
+}
+
+async function logoutSession(key) {
+  if (!SESSION_PARTITIONS[key]) throw new Error('未知的登录来源');
+  const ses = session.fromPartition(SESSION_PARTITIONS[key]);
+  await ses.clearStorageData();
+  await loginStatus();
+  broadcast();
 }
 
 function compareVersions(left, right) {
@@ -156,13 +233,32 @@ async function performSync(trigger, manualHours) {
     return { ok: false, error: '没有已启用的检索平台' };
   }
 
-  log('info', `开始${trigger === 'auto' ? '自动' : '手动'}同步：${keywords.length} 个关键词，${enabledPlatforms.length} 个平台按权威值优先检索${trigger === 'manual' ? `，范围${describeRange(rangeHours)}` : ''}`);
+  // 需要登录的来源：未登录时跳过，避免每次同步都产生失败日志
+  const login = await loginStatus();
+  const skippedLogins = [];
+  const usablePlatforms = enabledPlatforms.filter((platform) => {
+    if (!platform.session) return true;
+    if (login[platform.session] && login[platform.session].loggedIn) return true;
+    skippedLogins.push(platform.name);
+    return false;
+  });
+  if (skippedLogins.length) {
+    log('warn', `${skippedLogins.join('、')} 尚未登录，本次已跳过；请到「设置 → 社交平台登录」完成登录`);
+  }
+  if (!usablePlatforms.length) {
+    syncing = false;
+    log('warn', '已启用的平台都需要登录后才能检索，请先完成登录');
+    broadcast();
+    return { ok: false, error: '请先在设置中登录微博 / 微信公众号' };
+  }
+
+  log('info', `开始${trigger === 'auto' ? '自动' : '手动'}同步：${keywords.length} 个关键词，${usablePlatforms.length} 个平台按权威值优先检索${trigger === 'manual' ? `，范围${describeRange(rangeHours)}` : ''}`);
 
   try {
     const result = await runSync({
       keywords,
       companies: keywordConfig.companies,
-      platforms,
+      platforms: usablePlatforms,
       exclusions: store.getExclusions(),
       since,
       onLog: (level, message) => {
@@ -279,6 +375,7 @@ if (!gotLock) {
 
     registerIpc();
     createWindow();
+    loginStatus().then(() => broadcast()).catch(() => {});
 
     schedulerTimer = setInterval(scheduleTick, CHECK_INTERVAL);
     setTimeout(scheduleTick, 1500);
@@ -357,6 +454,8 @@ async function runSmokeTest() {
     await evalPage(`(() => { const el = document.querySelector('#manualRange'); el.value = '168'; el.dispatchEvent(new Event('change')); return el.value; })()`);
     await wait(300);
     await performSync('manual');
+    await wait(300);
+    await check('login-skipped-log', `state.logs.some((entry) => entry.message.includes('尚未登录'))`, true);
     await wait(800);
     await captureSmoke('home-synced');
 
@@ -498,7 +597,9 @@ async function runSmokeTest() {
 
     await evalPage(`document.querySelector('[data-view="settings"]').click()`);
     await wait(700);
-
+    await check('login-rows', `document.querySelectorAll('#loginList .login-row').length`, 2);
+    await check('login-status-false', `state.logins.weibo.loggedIn === false && state.logins.sogou.loggedIn === false`, true);
+    await check('session-platform-badge', `state.platforms.filter((platform) => platform.session).length`, 2);
     // GUI 保存自定义公司（使用固定测试标题，避免实时新闻内容影响断言）
     store.data.items[0].title = '华为人事调整测试：张三调任消费者业务总裁';
     store.data.items[0].company = '未标注';
@@ -582,6 +683,30 @@ function registerIpc() {
       return await checkForUpdates();
     } catch (err) {
       return { ok: false, error: err && err.message ? err.message : '检查更新失败' };
+    }
+  });
+
+  ipcMain.handle('session:status', async () => {
+    const status = await loginStatus();
+    broadcast();
+    return { ok: true, logins: status };
+  });
+
+  ipcMain.handle('session:login', async (_event, key) => {
+    try {
+      openLoginWindow(String(key || ''));
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('session:logout', async (_event, key) => {
+    try {
+      await logoutSession(String(key || ''));
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message };
     }
   });
 

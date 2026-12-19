@@ -549,6 +549,37 @@ function renderSettings() {
     $('companyEditor').value = (state.companies || []).join('\n');
   }
   renderPlatforms();
+  renderLogins();
+}
+
+function renderLogins() {
+  const list = $('loginList');
+  const logins = state.logins || {};
+  const labels = { weibo: '微博', sogou: '微信公众号' };
+  const tips = {
+    weibo: '用于检索微博关键词内容，需登录后使用',
+    sogou: '用于检索微信公众号文章，需通过搜狗验证后使用'
+  };
+  const keys = Object.keys(labels);
+
+  list.innerHTML = keys.map((key) => {
+    const info = logins[key] || {};
+    const loggedIn = Boolean(info.loggedIn);
+    return `
+      <div class="login-row" data-key="${key}">
+        <div class="login-info">
+          <div class="login-name">
+            ${escapeHtml(labels[key])}
+            <span class="login-state ${loggedIn ? 'is-ok' : 'is-need'}">${loggedIn ? '已登录' : '未登录'}</span>
+          </div>
+          <p class="login-tip">${escapeHtml(tips[key])}</p>
+        </div>
+        <div class="login-actions">
+          <button class="btn btn-primary btn-sm" data-login-action="login" data-key="${key}">${loggedIn ? '重新登录' : '登录'}</button>
+          ${loggedIn ? `<button class="btn btn-ghost btn-sm" data-login-action="logout" data-key="${key}">退出登录</button>` : ''}
+        </div>
+      </div>`;
+  }).join('');
 }
 
 function renderTagsPage() {
@@ -695,11 +726,14 @@ function platformTypeLabel(type) {
 
 function renderPlatforms() {
   const list = $('platformList');
-  const signature = JSON.stringify(state.platforms || []);
+  const logins = state.logins || {};
+  const signature = JSON.stringify([state.platforms || [], logins]);
   if (list.dataset.signature === signature) return;
   list.dataset.signature = signature;
 
-  list.innerHTML = (state.platforms || []).map((platform) => `
+  list.innerHTML = (state.platforms || []).map((platform) => {
+    const loginOk = Boolean(platform.session && logins[platform.session] && logins[platform.session].loggedIn);
+    return `
     <div class="platform-row ${platform.enabled ? '' : 'is-disabled'}" data-id="${escapeHtml(platform.id)}">
       <label class="switch" title="${platform.enabled ? '停用平台' : '启用平台'}">
         <input type="checkbox" data-action="platform-toggle" ${platform.enabled ? 'checked' : ''} />
@@ -710,6 +744,7 @@ function renderPlatforms() {
           ${escapeHtml(platform.name)}
           <span class="platform-type">${platformTypeLabel(platform.type)}</span>
           ${platform.builtin ? '<span class="platform-type">内置</span>' : ''}
+          ${platform.session ? `<span class="platform-type ${loginOk ? 'is-ok' : 'is-need'}">${loginOk ? '已登录' : '需登录'}</span>` : ''}
         </div>
         <div class="platform-url" title="${escapeHtml(platform.url)}">${escapeHtml(platform.url)}</div>
       </div>
@@ -731,7 +766,7 @@ function renderPlatforms() {
         </button>`}
       </div>
     </div>
-  `).join('');
+  `}).join('');
 }
 
 /* ---------------- 资料操作 ---------------- */
@@ -1255,6 +1290,38 @@ function bindEvents() {
   });
 
   $('btnAddPlatform').addEventListener('click', () => openPlatformModal(null));
+
+  $('loginList').addEventListener('click', async (event) => {
+    const action = event.target.dataset.loginAction;
+    if (!action) return;
+    const key = event.target.dataset.key;
+    if (action === 'login') {
+      const result = await api.loginSession(key);
+      if (!result || !result.ok) {
+        toast((result && result.error) || '无法打开登录窗口', 'error');
+        return;
+      }
+      toast('请在弹出窗口完成登录，关闭窗口后自动检测状态', 'info');
+      return;
+    }
+    if (action === 'logout') {
+      const confirmed = await confirmDialog({
+        title: '退出该平台登录？',
+        body: '将清除本机保存的登录状态，之后需要重新登录才能检索该平台。',
+        confirmText: '退出登录',
+        confirmClass: 'btn-danger-solid'
+      });
+      if (!confirmed) return;
+      const result = await api.logoutSession(key);
+      if (result && result.ok) {
+        state = await api.getState();
+        renderAll();
+        toast('已退出登录', 'success');
+      } else {
+        toast((result && result.error) || '退出登录失败', 'error');
+      }
+    }
+  });
 
   $('btnCreateTag').addEventListener('click', handleCreateTag);
   $('newTagInput').addEventListener('keydown', (event) => {

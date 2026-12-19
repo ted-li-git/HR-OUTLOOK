@@ -1957,6 +1957,70 @@ body {
   text-align: left;
 }
 
+.login-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.login-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft, #f8fafd);
+}
+
+.login-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.login-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.login-tip {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.login-state,
+.platform-type.is-ok {
+  border-color: #cbe9d8;
+  background: #f2fbf6;
+  color: #1f9a63;
+}
+
+.login-state.is-need,
+.platform-type.is-need {
+  border-color: #f6ddc2;
+  background: #fff8ef;
+  color: #c07a22;
+}
+
+.login-state {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.login-actions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
 @media (max-width: 1080px) {
   .toolbar { flex-wrap: wrap; }
   .toolbar .search-box { flex-basis: 100%; }

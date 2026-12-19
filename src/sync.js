@@ -2,6 +2,28 @@
 
 const { detectCategory, detectCompany } = require('./classify');
 const { createExclusionMatcher } = require('./exclusions');
+const { SESSION_PARTITIONS } = require('./platforms');
+
+let electronNet = null;
+let electronSession = null;
+try {
+  // 仅在 Electron 主进程中可用，纯 Node 测试环境自动退化为全局 fetch
+  ({ net: electronNet, session: electronSession } = require('electron'));
+} catch (err) {
+  electronNet = null;
+  electronSession = null;
+}
+
+function getSession(sessionKey) {
+  if (!electronSession || !sessionKey) return null;
+  const partition = SESSION_PARTITIONS[sessionKey];
+  if (!partition) return null;
+  return electronSession.fromPartition(partition);
+}
+
+const net = {
+  fetch: (url, options) => (electronNet ? electronNet.fetch(url, options) : fetch(url, options))
+};
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const REQUEST_TIMEOUT = 15000;
@@ -68,25 +90,37 @@ function parseChineseTime(raw, baseTime) {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
-async function fetchText(url) {
+async function fetchRaw(url, sessionKey) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
   try {
-    const response = await fetch(url, {
+    const options = {
       signal: controller.signal,
       redirect: 'follow',
       headers: {
         'User-Agent': USER_AGENT,
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,*/*;q=0.7',
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.6'
       }
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    };
+    const session = sessionKey ? getSession(sessionKey) : null;
+    if (session) options.session = session;
+    const response = session ? await net.fetch(url, options) : await fetch(url, options);
     const buffer = Buffer.from(await response.arrayBuffer());
-    return decodeBuffer(buffer, response.headers.get('content-type'));
+    return {
+      status: response.status,
+      url: response.url || url,
+      text: decodeBuffer(buffer, response.headers.get('content-type'))
+    };
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function fetchText(url, sessionKey) {
+  const result = await fetchRaw(url, sessionKey);
+  if (result.status < 200 || result.status >= 300) throw new Error(`HTTP ${result.status}`);
+  return result.text;
 }
 
 function decodeBuffer(buffer, contentType) {
@@ -199,6 +233,113 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function parseWeiboTime(raw) {
+  const text = normalizeWhitespace(raw);
+  if (!text) return Date.now();
+  const todayMatch = text.match(/^今天\s*(\d{1,2}):(\d{2})$/);
+  if (todayMatch) {
+    const date = new Date();
+    date.setHours(Number(todayMatch[1]), Number(todayMatch[2]), 0, 0);
+    return date.getTime();
+  }
+  return parseChineseTime(text) || Date.now();
+}
+
+/** 微博：登录态下调用 m.weibo.cn 搜索接口，解析结构化 JSON */
+function parseWeiboJson(text) {
+  let payload;
+  try {
+    payload = JSON.parse(text);
+  } catch (err) {
+    return [];
+  }
+  if (!payload || payload.ok !== 1) return [];
+
+  const results = [];
+  const seen = new Set();
+  const add = (mblog) => {
+    if (!mblog || !mblog.id) return;
+    const plain = cleanText(mblog.text || '');
+    if (plain.length < 6) return;
+    const key = String(mblog.id);
+    if (seen.has(key)) return;
+    seen.add(key);
+    results.push({
+      title: truncate(plain, 120),
+      link: `https://m.weibo.cn/detail/${mblog.id}`,
+      summary: truncate(plain, 180),
+      publisher: mblog.user && mblog.user.screen_name ? `微博 · ${mblog.user.screen_name}` : '微博',
+      pubDate: parseWeiboTime(mblog.created_at)
+    });
+  };
+
+  const walk = (cards) => {
+    for (const card of cards || []) {
+      if (!card) continue;
+      if (card.mblog) add(card.mblog);
+      if (Array.isArray(card.card_group)) walk(card.card_group);
+    }
+  };
+  walk(payload.data && payload.data.cards);
+  return results.slice(0, 30);
+}
+
+/** 微信公众号：解析搜狗微信搜索结果页 */
+function parseSogouWechat(html) {
+  const source = String(html || '');
+  const blocks = source.split('<li id="sogou_vr_').slice(1);
+  const results = [];
+  const seen = new Set();
+
+  for (const block of blocks) {
+    const hrefMatch = block.match(/<h3>[\s\S]*?<a[^>]*href="([^"]+)"/i);
+    const titleMatch = block.match(/<h3>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
+    if (!hrefMatch || !titleMatch) continue;
+
+    const title = cleanText(titleMatch[1]);
+    if (title.length < 4) continue;
+
+    const href = decodeEntities(hrefMatch[1]);
+    if (!href) continue;
+    const link = /^https?:\/\//i.test(href) ? href : `https://weixin.sogou.com${href.startsWith('/') ? '' : '/'}${href}`;
+    const key = `${title}|${link}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const summaryMatch = block.match(/<p class="txt-info"[^>]*>([\s\S]*?)<\/p>/i);
+    const accountMatch = block.match(/<a[^>]*class="account"[^>]*>([\s\S]*?)<\/a>/i);
+    const timeMatch = block.match(/\bt="(\d{10})"/i);
+
+    results.push({
+      title,
+      link,
+      summary: summaryMatch ? truncate(cleanText(summaryMatch[1]), 180) : '',
+      publisher: accountMatch ? `公众号 · ${cleanText(accountMatch[1])}` : '微信公众号',
+      pubDate: timeMatch ? Number(timeMatch[1]) * 1000 : Date.now()
+    });
+  }
+  return results.slice(0, 30);
+}
+
+/** 搜狗跳转链接需要还原为公众号文章真实地址 */
+async function resolveSogouLink(link, sessionKey) {
+  try {
+    const raw = await fetchRaw(link, sessionKey);
+    if (raw.status !== 200) return link;
+    const parts = [...raw.text.matchAll(/url \+= '([^']*)'/g)].map((entry) => entry[1]).join('');
+    if (!parts) return link;
+    const resolved = parts.replace(/@/g, '');
+    return /^https?:\/\//i.test(resolved) ? resolved : link;
+  } catch (err) {
+    return link;
+  }
+}
+
+function detectLoginRequired(text) {
+  const source = String(text || '');
+  return /antispider|请输入验证码|验证码|请登录|登录后查看|passport\.weibo|SSO/i.test(source);
+}
+
 async function runLimited(tasks, limit) {
   let cursor = 0;
   const workers = Array.from({ length: Math.min(limit, tasks.length) }, async () => {
@@ -282,19 +423,43 @@ async function runSync({ keywords, companies = [], platforms = [], exclusions = 
   const tasks = [];
   for (const provider of providers) {
     if (provider.type === 'search') {
+      const sessionKey = provider.session || '';
       for (const keyword of queries) {
         tasks.push(async () => {
           try {
             const url = provider.url.replaceAll('{keyword}', encodeURIComponent(keyword));
-            const html = await fetchText(url);
-            const rows = provider.parser === 'so' ? parseSoHtml(html) : parseGenericHtml(html, url);
+            const response = await fetchRaw(url, sessionKey);
+            if (response.status === 432 || response.status === 401) {
+              throw new Error('登录态已失效，请在「设置 → 社交平台登录」重新登录');
+            }
+            if (response.status < 200 || response.status >= 300) {
+              throw new Error(`HTTP ${response.status}`);
+            }
+            if (sessionKey && detectLoginRequired(response.text) && provider.parser !== 'weibo') {
+              throw new Error('需要完成登录或验证码，请在「设置 → 社交平台登录」重新完成');
+            }
+
+            let rows;
+            if (provider.parser === 'weibo') {
+              rows = parseWeiboJson(response.text);
+            } else if (provider.parser === 'wechat') {
+              rows = parseSogouWechat(response.text);
+            } else {
+              rows = provider.parser === 'so' ? parseSoHtml(response.text) : parseGenericHtml(response.text, url);
+            }
+
             let hit = 0;
+            let resolved = 0;
             for (const row of rows) {
               const item = buildItem(row, keywords, provider, companies, companyOnly);
-              if (item) {
-                push(item, provider.name);
-                hit += 1;
+              if (!item) continue;
+              // 搜狗结果需要还原公众号文章真实地址，限制条数避免请求过多
+              if (provider.parser === 'wechat' && resolved < 6) {
+                item.link = await resolveSogouLink(item.link, sessionKey);
+                resolved += 1;
               }
+              push(item, provider.name);
+              hit += 1;
             }
             log('info', `${provider.name}（权威 ${provider.authority}）·“${keyword}”返回 ${rows.length} 条，命中 ${hit} 条`);
           } catch (err) {

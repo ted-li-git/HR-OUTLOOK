@@ -9,7 +9,7 @@ const { runSync } = require('./src/sync');
 
 const isSmokeTest = process.argv.includes('--smoke');
 const CHECK_INTERVAL = 30 * 1000;
-const SYNC_WINDOW_LIMIT = 7 * 24 * 60 * 60 * 1000;
+const SYNC_WINDOW_LIMIT = 31 * 24 * 60 * 60 * 1000;
 const customDataDir = process.env.HR_OUTLOOK_DATA_DIR ? path.resolve(process.env.HR_OUTLOOK_DATA_DIR) : '';
 const UPDATE_REPO = 'ted-li-git/HR-OUTLOOK';
 const UPDATE_PAGE = `https://github.com/${UPDATE_REPO}/releases/latest`;
@@ -118,7 +118,14 @@ function log(level, message) {
   return store.addLog(level, message);
 }
 
-async function performSync(trigger) {
+function describeRange(hours) {
+  const value = Math.max(1, Number(hours) || 1);
+  if (value < 24) return `近 ${value} 小时`;
+  const days = Math.round(value / 24);
+  return days >= 30 ? '近 1 个月' : `近 ${days} 天`;
+}
+
+async function performSync(trigger, manualHours) {
   if (syncing) return { ok: false, error: '同步进行中，请稍候' };
   if (!store) return { ok: false, error: '应用尚未初始化' };
 
@@ -131,9 +138,16 @@ async function performSync(trigger) {
   const platforms = store.getPlatforms();
   const enabledPlatforms = platforms.filter((platform) => platform.enabled);
   const keywords = keywordConfig.keywords;
-  const since = settings.lastSyncAt
-    ? Math.max(settings.lastSyncAt - 60 * 60 * 1000, startedAt - SYNC_WINDOW_LIMIT)
-    : startedAt - 3 * 24 * 60 * 60 * 1000;
+  const rangeHours = Math.min(
+    Math.max(Number.parseInt(manualHours, 10) || settings.manualRangeHours || 168, 1),
+    720
+  );
+  // 手动同步使用用户选择的时间范围；自动同步沿用上次同步时间，最长回溯 31 天
+  const since = trigger === 'manual'
+    ? startedAt - Math.min(rangeHours * 60 * 60 * 1000, SYNC_WINDOW_LIMIT)
+    : settings.lastSyncAt
+      ? Math.max(settings.lastSyncAt - 60 * 60 * 1000, startedAt - SYNC_WINDOW_LIMIT)
+      : startedAt - 3 * 24 * 60 * 60 * 1000;
 
   if (!enabledPlatforms.length) {
     syncing = false;
@@ -142,7 +156,7 @@ async function performSync(trigger) {
     return { ok: false, error: '没有已启用的检索平台' };
   }
 
-  log('info', `开始${trigger === 'auto' ? '自动' : '手动'}同步：${keywords.length} 个关键词，${enabledPlatforms.length} 个平台按权威值优先检索`);
+  log('info', `开始${trigger === 'auto' ? '自动' : '手动'}同步：${keywords.length} 个关键词，${enabledPlatforms.length} 个平台按权威值优先检索${trigger === 'manual' ? `，范围${describeRange(rangeHours)}` : ''}`);
 
   try {
     const result = await runSync({
@@ -257,7 +271,8 @@ if (!gotLock) {
   app.whenReady().then(() => {
     const appDir = resolveAppDir();
     const dataDir = customDataDir || app.getPath('userData');
-    store = new Store({ dataDir, appDir }).init();
+    // 指定数据目录（自动化测试）时关键词文件也放到该目录，避免污染应用目录
+    store = new Store({ dataDir, appDir: customDataDir || appDir }).init();
     launchAt = Date.now();
 
     store.addLog('info', `应用启动，关键词文件：${store.keywordFile}`);
@@ -306,6 +321,41 @@ async function runSmokeTest() {
     console.log(`[smoke] items=${state.items.length} keywords=${state.keywords.join(',')} keywordFile=${state.paths.keywordFile}`);
     await captureSmoke('home');
 
+    // 手动同步时间范围：默认近 1 周，可改到近 1 个月并持久化
+    await check('manual-range-default', `document.querySelector('#manualRange').value`, 168);
+    await evalPage(`(() => { const el = document.querySelector('#manualRange'); el.value = '720'; el.dispatchEvent(new Event('change')); return el.value; })()`);
+    await wait(400);
+    await check('manual-range-saved', `state.settings.manualRangeHours`, 720);
+
+    // 公司白名单：只保留命中自定义公司的内容
+    const http = require('http');
+    const whitelistServer = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<html><body><a href="https://example.com/a">华为人事调整：张三辞职</a><a href="https://example.com/b">小米人事调整：李四辞职</a></body></html>');
+    });
+    await new Promise((resolve) => whitelistServer.listen(0, '127.0.0.1', resolve));
+    const whitelistPort = whitelistServer.address().port;
+    const whitelistResult = await runSync({
+      keywords: ['人事调整', '辞职'],
+      companies: ['华为'],
+      platforms: [{
+        id: 'whitelist-test',
+        name: '白名单测试',
+        type: 'html',
+        parser: 'html',
+        url: `http://127.0.0.1:${whitelistPort}/`,
+        authority: 1,
+        enabled: true
+      }],
+      exclusions: [],
+      since: Date.now() - 24 * 60 * 60 * 1000,
+      onLog: () => {}
+    });
+    whitelistServer.close();
+    await check('company-whitelist-only', whitelistResult.items.length === 1 && whitelistResult.items[0].company === '华为', true);
+
+    await evalPage(`(() => { const el = document.querySelector('#manualRange'); el.value = '168'; el.dispatchEvent(new Event('change')); return el.value; })()`);
+    await wait(300);
     await performSync('manual');
     await wait(800);
     await captureSmoke('home-synced');
@@ -535,7 +585,7 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('sync:run', async () => performSync('manual'));
+  ipcMain.handle('sync:run', async (_event, hours) => performSync('manual', hours));
 
   ipcMain.handle('items:delete', (_event, id) => {
     const removed = store.removeItem(String(id));

@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('hrOutlook', {
   getState: () => ipcRenderer.invoke('app:state'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
-  sync: () => ipcRenderer.invoke('sync:run'),
+  sync: (hours) => ipcRenderer.invoke('sync:run', hours),
   deleteItem: (id) => ipcRenderer.invoke('items:delete', id),
   setFavorite: (id, favorite) => ipcRenderer.invoke('items:favorite', { id, favorite }),
   batchFavorite: (ids, favorite) => ipcRenderer.invoke('items:batch-favorite', { ids, favorite }),

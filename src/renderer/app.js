@@ -113,6 +113,13 @@ function todayLabel() {
 
 /* ---------------- 通用 UI ---------------- */
 
+function describeRange(hours) {
+  const value = Math.max(1, Number(hours) || 1);
+  if (value < 24) return `近 ${value} 小时`;
+  const days = Math.round(value / 24);
+  return days >= 30 ? '近 1 个月' : `近 ${days} 天`;
+}
+
 function toast(message, type) {
   const wrap = $('toastWrap');
   const node = document.createElement('div');
@@ -283,6 +290,11 @@ function renderHome() {
   syncBtn.classList.toggle('is-loading', Boolean(state.syncing));
   syncBtn.disabled = Boolean(state.syncing);
   $('btnSyncText').textContent = state.syncing ? '同步中…' : '立即同步';
+
+  const rangeSelect = $('manualRange');
+  const range = String((state.settings && state.settings.manualRangeHours) || 168);
+  if (rangeSelect.value !== range) rangeSelect.value = range;
+  rangeSelect.disabled = Boolean(state.syncing);
   renderLogs();
 }
 
@@ -730,7 +742,7 @@ async function handleSync() {
   renderHome();
   renderSidebar();
 
-  const result = await api.sync();
+  const result = await api.sync(Number($('manualRange').value) || 168);
   try {
     state = await api.getState();
   } catch (err) {
@@ -1061,6 +1073,11 @@ function bindEvents() {
   });
 
   $('btnSync').addEventListener('click', handleSync);
+  $('manualRange').addEventListener('change', async (event) => {
+    const hours = Number(event.target.value) || 168;
+    await saveSettings({ manualRangeHours: hours });
+    toast(`手动同步范围已设为${describeRange(hours)}`, 'success');
+  });
   $('btnGoAutoSync').addEventListener('click', () => {
     setView('settings');
     const panel = $('settingsAuto');

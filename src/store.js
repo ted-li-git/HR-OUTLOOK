@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS = {
   autoSyncEnabled: true,
   intervalHours: 6,
   retentionDays: 30,
+  manualRangeHours: 168,
   lastSyncAt: null
 };
 
@@ -174,6 +175,7 @@ class Store {
         autoSyncEnabled: settings.autoSyncEnabled !== false,
         intervalHours: clampInt(settings.intervalHours, 1, 168, DEFAULT_SETTINGS.intervalHours),
         retentionDays: clampInt(settings.retentionDays, 1, 30, DEFAULT_SETTINGS.retentionDays),
+        manualRangeHours: clampInt(settings.manualRangeHours, 1, 720, DEFAULT_SETTINGS.manualRangeHours),
         lastSyncAt: Number.isFinite(settings.lastSyncAt) ? settings.lastSyncAt : null
       },
       platforms,
@@ -259,6 +261,9 @@ class Store {
     }
     if (patch.retentionDays !== undefined) {
       settings.retentionDays = clampInt(patch.retentionDays, 1, 30, settings.retentionDays);
+    }
+    if (patch.manualRangeHours !== undefined) {
+      settings.manualRangeHours = clampInt(patch.manualRangeHours, 1, 720, settings.manualRangeHours);
     }
     this.save();
     return { ...settings };

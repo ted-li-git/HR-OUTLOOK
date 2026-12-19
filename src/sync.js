@@ -211,12 +211,16 @@ async function runLimited(tasks, limit) {
   await Promise.all(workers);
 }
 
-function buildItem(raw, keywords, provider, companies) {
+function buildItem(raw, keywords, provider, companies, companyOnly = false) {
   const textForMatch = `${raw.title} ${raw.summary || ''}`;
   const matched = matchKeyword(textForMatch, keywords)
     .filter((keyword) => !(KEYWORD_FALSE_POSITIVE[keyword] && KEYWORD_FALSE_POSITIVE[keyword].test(textForMatch)));
-  if (!matched.length) return null;
+  if (!matched.length && !companyOnly) return null;
   if (!HR_CONTEXT.test(textForMatch)) return null;
+
+  const company = detectCompany(raw.title, raw.summary || '', companies);
+  // 公司白名单模式：未命中任何自定义公司的内容一律不收集
+  if (companyOnly && company === '未标注') return null;
 
   return {
     title: truncate(raw.title, 160),
@@ -226,7 +230,7 @@ function buildItem(raw, keywords, provider, companies) {
     authority: provider.authority,
     pubDate: raw.pubDate || Date.now(),
     summary: truncate(raw.summary || '', 180),
-    company: detectCompany(raw.title, raw.summary || '', companies),
+    company,
     category: detectCategory(textForMatch),
     keywords: matched
   };
@@ -246,6 +250,24 @@ async function runSync({ keywords, companies = [], platforms = [], exclusions = 
     .filter((platform) => platform.enabled)
     .sort((a, b) => b.authority - a.authority);
 
+  // 公司关键词作为白名单：只检索这些公司与关键词的组合，其它内容一概不收集
+  const companyOnly = companies.length > 0;
+  const MAX_QUERIES = 32;
+  let queries = keywords;
+  if (companyOnly) {
+    queries = [];
+    for (const company of companies) {
+      for (const keyword of keywords) {
+        queries.push(`${company} ${keyword}`);
+      }
+    }
+    if (queries.length > MAX_QUERIES) {
+      log('warn', `公司与关键词组合过多（${queries.length} 个），本次仅检索前 ${MAX_QUERIES} 个组合`);
+      queries = queries.slice(0, MAX_QUERIES);
+    }
+    log('info', `公司白名单模式：仅检索 ${companies.length} 家公司，非名单内容不会被收集`);
+  }
+
   const push = (item, providerName) => {
     if (!item) return;
     if (isExcluded(item.title)) {
@@ -260,7 +282,7 @@ async function runSync({ keywords, companies = [], platforms = [], exclusions = 
   const tasks = [];
   for (const provider of providers) {
     if (provider.type === 'search') {
-      for (const keyword of keywords) {
+      for (const keyword of queries) {
         tasks.push(async () => {
           try {
             const url = provider.url.replaceAll('{keyword}', encodeURIComponent(keyword));
@@ -268,7 +290,7 @@ async function runSync({ keywords, companies = [], platforms = [], exclusions = 
             const rows = provider.parser === 'so' ? parseSoHtml(html) : parseGenericHtml(html, url);
             let hit = 0;
             for (const row of rows) {
-              const item = buildItem(row, [keyword], provider, companies);
+              const item = buildItem(row, keywords, provider, companies, companyOnly);
               if (item) {
                 push(item, provider.name);
                 hit += 1;
@@ -291,7 +313,7 @@ async function runSync({ keywords, companies = [], platforms = [], exclusions = 
         const rows = provider.type === 'feed' ? parseFeed(content) : parseGenericHtml(content, provider.url);
         let hit = 0;
         for (const row of rows) {
-          const item = buildItem(row, keywords, provider, companies);
+          const item = buildItem(row, keywords, provider, companies, companyOnly);
           if (item) {
             push(item, provider.name);
             hit += 1;

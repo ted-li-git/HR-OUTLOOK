@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self';" />
+  <title>人事瞭望</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="8.4" r="3.1"></circle>
+            <path d="M5.6 19.2c.8-3.1 3.3-4.8 6.4-4.8s5.6 1.7 6.4 4.8"></path>
+            <path d="M18.6 5.2a6.6 6.6 0 0 1 1.6 4.3"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <strong>人事瞭望</strong>
+          <span>HR OUTLOOK</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item is-active" data-view="home">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"></path>
+          </svg>
+          <span>主页</span>
+        </button>
+        <button class="nav-item" data-view="library">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H11l2 2.4h4.5A1.5 1.5 0 0 1 19 7.9v10.6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5z"></path>
+          </svg>
+          <span>资料</span>
+          <em class="nav-badge" id="navBadge">0</em>
+        </button>
+        <button class="nav-item" data-view="tags">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.2a2 2 0 0 1 1.4.6l7.3 7.3a2 2 0 0 1 0 2.8l-4.7 4.7a2 2 0 0 1-2.8 0l-7.3-7.3A2 2 0 0 1 4 10.7z"></path>
+            <circle cx="8.5" cy="8.5" r="1.2"></circle>
+          </svg>
+          <span>标签</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l1.6-1.2-1.7-3-1.9.8a7.6 7.6 0 0 0-2.6-1.5L14.5 3h-3.5L10.6 5.6A7.6 7.6 0 0 0 8 7.1l-1.9-.8-1.7 3 1.6 1.2a7.7 7.7 0 0 0 0 3l-1.6 1.2 1.7 3 1.9-.8a7.6 7.6 0 0 0 2.6 1.5l.4 2.6h3.5l.4-2.6a7.6 7.6 0 0 0 2.6-1.5l1.9.8 1.7-3z"></path>
+          </svg>
+          <span>设置</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="mini-status">
+          <span class="status-dot" id="sideDot"></span>
+          <div class="mini-status-text">
+            <b id="sideSyncLabel">尚未同步</b>
+            <small id="sideNextLabel">自动同步待开启</small>
+          </div>
+        </div>
+        <div class="side-note">数据仅保存在本机 · v<span id="sideVersion">1.0.0</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="view is-active" id="view-home">
+        <header class="page-head">
+          <div>
+            <h1>主页</h1>
+            <p class="page-sub">关键词驱动的多平台人事新闻聚合</p>
+          </div>
+          <span class="head-tag" id="homeDate">—</span>
+        </header>
+
+        <section class="hero">
+          <div class="hero-main">
+            <div class="hero-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="8.6" r="3.2"></circle>
+                <path d="M5.4 19.4c.9-3.2 3.4-5 6.6-5s5.7 1.8 6.6 5"></path>
+                <path d="M19 4.6a8.4 8.4 0 0 1 2 5.5"></path>
+                <path d="M5 4.6a8.4 8.4 0 0 0-2 5.5"></path>
+              </svg>
+            </div>
+            <div class="hero-copy">
+              <h2>人事瞭望</h2>
+              <p>按关键词巡览已启用的检索平台，把“人事调整 / 辞职 / 离职 / 调入”相关的新闻整理到一处，并按来源权威值优先展示。</p>
+              <div class="hero-chips">
+                <span class="chip chip-soft" id="heroStatus">尚未同步</span>
+                <span class="chip chip-soft" id="heroNext">自动同步：加载中…</span>
+                <span class="chip chip-soft" id="heroRetention">保留 30 天</span>
+              </div>
+            </div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-sync" id="btnSync">
+              <svg class="sync-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 11a8 8 0 0 0-13.7-5.3L4 8"></path>
+                <path d="M4 4v4h4"></path>
+                <path d="M4 13a8 8 0 0 0 13.7 5.3L20 16"></path>
+                <path d="M20 20v-4h-4"></path>
+              </svg>
+              <span id="btnSyncText">立即同步</span>
+            </button>
+            <button class="btn btn-ghost" id="btnGoAutoSync">
+              转到自动同步设置
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 6l6 6-6 6"></path>
+              </svg>
+            </button>
+          </div>
+        </section>
+
+        <section class="stats-grid">
+          <article class="stat-card">
+            <span class="stat-label">资料总数</span>
+            <strong class="stat-value" id="statTotal">0</strong>
+            <small>条链接索引</small>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">近 7 天新增</span>
+            <strong class="stat-value" id="statWeek">0</strong>
+            <small>条资料</small>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">已收藏</span>
+            <strong class="stat-value" id="statFav">0</strong>
+            <small>条长期保留</small>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">检索平台</span>
+            <strong class="stat-value" id="statPlatforms">4</strong>
+            <small>个来源</small>
+          </article>
+        </section>
+
+        <div class="grid-two">
+          <section class="panel">
+            <div class="panel-head">
+              <h3>Q&amp;A</h3>
+              <span class="panel-hint">使用说明</span>
+            </div>
+            <div class="faq">
+              <details class="faq-item" open>
+                <summary>应用是如何搜集资料的？</summary>
+                <p>按 keyword.txt 中的关键词检索已启用平台，支持内置搜索、RSS/Atom 订阅和自定义网站，再按关键词、同步时间窗和人事语境筛选。</p>
+              </details>
+              <details class="faq-item">
+                <summary>为什么只提供链接，不下载正文？</summary>
+                <p>应用只做聚合与筛选，保存标题、链接、来源、公司与分类等索引信息。点击标题会用系统浏览器打开原网站，正文始终留在来源站点。</p>
+              </details>
+              <details class="faq-item">
+                <summary>资料会保存多久？</summary>
+                <p>默认保留 30 天，可在设置中调整为 1～30 天。超过保留期的资料会在同步或运行时自动清除。</p>
+              </details>
+              <details class="faq-item">
+                <summary>收藏的资料会被自动删除吗？</summary>
+                <p>不会。收藏的内容不参与过期清理，只有手动点击删除才会移除。</p>
+              </details>
+              <details class="faq-item">
+                <summary>自动同步多久执行一次？</summary>
+                <p>可在“设置 → 自动同步”中调整，范围是每 1 小时到每一周。应用运行期间会按周期在后台自动检索。</p>
+              </details>
+              <details class="faq-item">
+                <summary>如何新增或修改关键词与公司？</summary>
+                <p>keyword.txt 分为「检索关键词」和「公司关键词」两个分区，每行一项。可以直接编辑文件，也可以在设置中用图形界面修改。</p>
+              </details>
+              <details class="faq-item">
+                <summary>权威值与自定义标签有什么用？</summary>
+                <p>平台权威值范围为 0.01～10，默认为 1。高权威平台会优先检索，其资料排在前面。标签需在“标签”页创建和修改，资料页可分配给单条、多选或某个公司的全部资料。</p>
+              </details>
+              <details class="faq-item">
+                <summary>如何减少明显不相关的新闻？</summary>
+                <p>在资料卡片上点击“非人事”标记，内容会移入“已排除”。应用会记录该标题，并在后续同步中尽量排除相同或高度相似的内容；可随时进入“已排除”恢复。</p>
+              </details>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h3>同步日志</h3>
+              <button class="link-btn" id="btnClearLogs">清空日志</button>
+            </div>
+            <div class="log-list" id="logList"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-library">
+        <header class="page-head">
+          <div>
+            <h1>资料</h1>
+            <p class="page-sub" id="librarySub">—</p>
+          </div>
+          <span class="head-tag" id="libraryRange">保留 30 天</span>
+        </header>
+
+        <div class="library-topline">
+          <div class="tabs" id="libraryTabs">
+            <button class="tab is-active" data-tab="recent">
+              近期资料
+              <span class="tab-count" id="tabRecentCount">0</span>
+            </button>
+            <button class="tab" data-tab="favorites">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 4.5l2.3 4.7 5.2.8-3.8 3.7.9 5.2-4.6-2.4-4.6 2.4.9-5.2L4.5 10l5.2-.8z"></path>
+              </svg>
+              收藏
+              <span class="tab-count" id="tabFavCount">0</span>
+            </button>
+            <button class="tab" data-tab="excluded">
+              已排除
+              <span class="tab-count" id="tabExcludedCount">0</span>
+            </button>
+          </div>
+          <div class="library-actions">
+            <button class="btn btn-ghost btn-sm" id="btnQuickSelectAll">一键全选</button>
+            <button class="btn btn-ghost btn-sm" id="btnMultiSelect">多选</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <label class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <circle cx="11" cy="11" r="6.5"></circle>
+              <path d="M16 16l4 4"></path>
+            </svg>
+            <input id="searchInput" type="text" placeholder="搜索标题、公司或关键词…" autocomplete="off" />
+            <button class="search-clear" id="btnClearSearch" hidden aria-label="清空搜索">×</button>
+          </label>
+          <select class="select" id="companySelect">
+            <option value="">全部公司</option>
+          </select>
+          <select class="select" id="sourceSelect">
+            <option value="">全部来源</option>
+          </select>
+          <select class="select" id="tagSelect">
+            <option value="">全部标签</option>
+          </select>
+        </div>
+
+        <div class="filter-chips" id="categoryChips">
+          <button class="filter-chip is-active" data-cat="">全部</button>
+          <button class="filter-chip" data-cat="升职">升职</button>
+          <button class="filter-chip" data-cat="降职">降职</button>
+          <button class="filter-chip" data-cat="平迁">平迁</button>
+          <button class="filter-chip" data-cat="离职">离职</button>
+          <button class="filter-chip" data-cat="其他">其他</button>
+        </div>
+
+        <div class="bulk-bar" id="bulkBar" hidden>
+          <span class="bulk-count">已选 <b id="selectedCount">0</b> 条</span>
+          <button class="link-btn" id="btnSelectAll">全选当前结果</button>
+          <div class="bulk-actions">
+            <button class="btn btn-ghost btn-sm" id="btnBulkTag">批量添加标签</button>
+            <button class="btn btn-ghost btn-sm" id="btnBulkFavorite">批量收藏</button>
+            <button class="btn btn-ghost btn-sm" id="btnBulkUnfavorite">取消收藏</button>
+            <button class="btn btn-ghost btn-sm" id="btnBulkExclude">标记非人事</button>
+            <button class="btn btn-ghost btn-sm" id="btnBulkRestore" hidden>恢复为人事资料</button>
+            <button class="btn btn-danger btn-sm" id="btnBulkDelete">批量删除</button>
+            <button class="link-btn" id="btnExitMulti">退出多选</button>
+          </div>
+        </div>
+
+        <div class="item-list" id="itemList"></div>
+
+        <div class="empty-state" id="emptyState" hidden>
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4L11.5 8h7A1.5 1.5 0 0 1 20 9.5v8A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"></path>
+            </svg>
+          </div>
+          <h3 id="emptyTitle">还没有资料</h3>
+          <p id="emptyDesc">回到主页点击“立即同步”，开始第一次检索。</p>
+        </div>
+
+        <button class="btn btn-ghost load-more" id="btnLoadMore" hidden>加载更多</button>
+      </section>
+
+      <section class="view" id="view-tags">
+        <header class="page-head">
+          <div>
+            <h1>标签</h1>
+            <p class="page-sub">在这里创建、改名或删除标签，资料页只负责分配已有标签</p>
+          </div>
+          <span class="head-tag" id="tagTotalLabel">0 个标签</span>
+        </header>
+
+        <section class="panel setting-panel">
+          <div class="panel-head">
+            <div>
+              <h3>创建标签</h3>
+              <p class="panel-hint">标签可用于资料筛选和多选批量整理</p>
+            </div>
+          </div>
+          <div class="tag-create">
+            <input class="form-input" id="newTagInput" type="text" maxlength="24" placeholder="输入新标签名称，例如：重点关注" autocomplete="off" />
+            <button class="btn btn-primary" id="btnCreateTag">创建标签</button>
+          </div>
+          <div class="tag-manager-list" id="tagManagerList"></div>
+        </section>
+
+        <section class="panel setting-panel">
+          <div class="panel-head">
+            <div>
+              <h3>按公司批量添加标签</h3>
+              <p class="panel-hint">将已有标签一次性添加到某个公司的全部资料</p>
+            </div>
+          </div>
+          <div class="company-tag-form">
+            <select class="select" id="tagCompanySelect">
+              <option value="">选择公司</option>
+            </select>
+            <span class="setting-foot" id="tagCompanyCount">请选择公司</span>
+            <button class="btn btn-primary btn-sm" id="btnCompanyTag">选择标签并应用</button>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="view-settings">
+        <header class="page-head">
+          <div>
+            <h1>设置</h1>
+            <p class="page-sub">自动同步、保存周期与数据管理</p>
+          </div>
+        </header>
+
+        <section class="panel setting-panel" id="settingsAuto">
+          <div class="panel-head">
+            <div>
+              <h3>自动同步</h3>
+              <p class="panel-hint">开启后，应用运行期间会按周期自动检索</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="autoSyncToggle" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div>
+              <span class="setting-label">同步周期</span>
+              <p class="setting-desc">范围：每 1 小时 ～ 每一周</p>
+            </div>
+            <strong class="setting-value" id="intervalText">每 6 小时</strong>
+          </div>
+          <input type="range" class="range" id="intervalRange" min="1" max="168" step="1" />
+          <div class="range-scale"><span>每 1 小时</span><span>每天</span><span>每周</span></div>
+          <p class="setting-foot" id="nextSyncText">下次自动同步：—</p>
+        </section>
+
+        <section class="panel setting-panel">
+          <div class="panel-head">
+            <div>
+              <h3>资料保存时间</h3>
+              <p class="panel-hint">超过期限的资料会自动删除，收藏内容不受影响</p>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <span class="setting-label">保留天数</span>
+              <p class="setting-desc">范围：1 ～ 30 天</p>
+            </div>
+            <strong class="setting-value" id="retentionText">30 天</strong>
+          </div>
+          <input type="range" class="range" id="retentionRange" min="1" max="30" step="1" />
+          <div class="range-scale"><span>1 天</span><span>15 天</span><span>30 天</span></div>
+        </section>
+
+        <section class="panel setting-panel">
+          <div class="panel-head">
+            <div>
+              <h3>检索关键词与公司</h3>
+              <p class="panel-hint">两个分区均保存在应用目录的 keyword.txt，可用文本编辑器直接修改</p>
+            </div>
+            <button class="link-btn" id="btnOpenKeyword">打开关键词文件</button>
+          </div>
+          <div class="kw-path" id="keywordPath">—</div>
+          <div class="config-grid">
+            <div class="config-field">
+              <span class="setting-label">检索关键词</span>
+              <p class="setting-desc">用于在各平台搜索或筛选内容</p>
+              <textarea class="textarea" id="keywordEditor" spellcheck="false" rows="7"></textarea>
+            </div>
+            <div class="config-field">
+              <span class="setting-label">自定义公司</span>
+              <p class="setting-desc">标题或摘要命中时，优先标记为该公司</p>
+              <textarea class="textarea" id="companyEditor" spellcheck="false" rows="7"></textarea>
+            </div>
+          </div>
+          <div class="kw-actions">
+            <span class="kw-hint">每行一项，保存后分别写入 [检索关键词] 与 [公司关键词]</span>
+            <div class="kw-btns">
+              <button class="btn btn-ghost btn-sm" id="btnReloadKeyword">重新载入文件</button>
+              <button class="btn btn-primary btn-sm" id="btnSaveKeyword">保存关键词与公司</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel setting-panel" id="settingsPlatforms">
+          <div class="panel-head">
+            <div>
+              <h3>检索平台</h3>
+              <p class="panel-hint">支持 RSS/Atom、自定义网页和关键词搜索；权威值 0.01～10，默认 1，高权威优先</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnAddPlatform">添加平台</button>
+          </div>
+          <div class="platform-list" id="platformList"></div>
+        </section>
+
+        <section class="panel panel-danger">
+          <div class="panel-head">
+            <div>
+              <h3>清除所有数据</h3>
+              <p class="panel-hint">删除全部资料、收藏与日志，并重置设置和关键词</p>
+            </div>
+            <button class="btn btn-danger" id="btnClearAll">清除所有数据</button>
+          </div>
+        </section>
+
+        <section class="panel setting-panel about-panel">
+          <div class="about-main">
+            <div class="about-logo">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="8" r="3.2"></circle>
+                <path d="M5.5 20c.6-4 2.9-6 6.5-6s5.9 2 6.5 6"></path>
+              </svg>
+            </div>
+            <div class="about-copy">
+              <h3>人事瞭望 <span>HR OUTLOOK</span></h3>
+              <p id="aboutVersion">版本：v1.2.0</p>
+            </div>
+            <div class="about-actions">
+              <button class="btn btn-ghost btn-sm" id="btnOpenRepo">GitHub Release</button>
+              <button class="btn btn-primary btn-sm" id="btnCheckUpdate">检查更新</button>
+            </div>
+          </div>
+          <p class="update-status" id="updateStatus">更新源：github.com/ted-li-git/HR-OUTLOOK</p>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-mask" id="modalMask" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-icon" id="modalIcon">!</div>
+      <h3 class="modal-title" id="modalTitle"></h3>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-input-wrap" id="modalInputWrap" hidden>
+        <input class="modal-input" id="modalInput" type="text" autocomplete="off" spellcheck="false" />
+        <p class="modal-input-hint" id="modalInputHint"></p>
+      </div>
+      <div class="modal-actions" id="modalActions"></div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="platformMask" hidden>
+    <div class="modal platform-modal" role="dialog" aria-modal="true">
+      <h3 class="modal-title" id="platformModalTitle">添加检索平台</h3>
+      <div class="platform-form">
+        <label class="form-field">
+          <span>平台名称</span>
+          <input class="form-input" id="platformName" type="text" placeholder="例如：公司官网新闻中心" autocomplete="off" />
+        </label>
+        <label class="form-field">
+          <span>平台类型</span>
+          <select class="form-input" id="platformType">
+            <option value="feed">RSS / Atom 订阅</option>
+            <option value="html">网页列表（自动提取链接）</option>
+            <option value="search">关键词搜索</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>网站地址</span>
+          <input class="form-input" id="platformUrl" type="url" placeholder="https://example.com/news.xml" autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="form-field">
+          <span>来源权威值（0.01～10，默认 1）</span>
+          <input class="form-input" id="platformAuthority" type="number" min="0.01" max="10" step="0.01" value="1" />
+        </label>
+        <p class="form-hint" id="platformTypeHint">RSS / Atom：填写订阅 XML 地址。</p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="btnPlatformCancel">取消</button>
+        <button class="btn btn-primary" id="btnPlatformSave">保存平台</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

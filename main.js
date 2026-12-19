@@ -600,6 +600,25 @@ async function runSmokeTest() {
     await check('login-rows', `document.querySelectorAll('#loginList .login-row').length`, 2);
     await check('login-status-false', `state.logins.weibo.loggedIn === false && state.logins.sogou.loggedIn === false`, true);
     await check('session-platform-badge', `state.platforms.filter((platform) => platform.session).length`, 2);
+
+    // 登录态识别：写入测试 Cookie 后应被识别为已登录，随后清除
+    const weiboSession = session.fromPartition(SESSION_PARTITIONS.weibo);
+    await weiboSession.cookies.set({
+      url: 'https://m.weibo.cn/',
+      name: 'SUB',
+      value: 'smoke-test-cookie',
+      domain: '.weibo.cn',
+      path: '/'
+    });
+    await loginStatus();
+    broadcast();
+    await wait(400);
+    await check('login-detected', `state.logins.weibo.loggedIn`, true);
+    await weiboSession.cookies.remove('https://m.weibo.cn/', 'SUB');
+    await loginStatus();
+    broadcast();
+    await wait(300);
+    await check('login-cleared', `state.logins.weibo.loggedIn`, false);
     // GUI 保存自定义公司（使用固定测试标题，避免实时新闻内容影响断言）
     store.data.items[0].title = '华为人事调整测试：张三调任消费者业务总裁';
     store.data.items[0].company = '未标注';

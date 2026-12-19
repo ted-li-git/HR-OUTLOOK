@@ -1303,6 +1303,29 @@ body {
   background: linear-gradient(135deg, #fffdfd, #fff8f8);
 }
 
+.danger-zone {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px dashed #ecdada;
+}
+
+.danger-zone-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: #c0392b;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.danger-zone-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, #f3d6d6, rgba(243, 214, 214, 0));
+}
+
 .panel-danger .panel-head {
   align-items: center;
   margin-bottom: 0;

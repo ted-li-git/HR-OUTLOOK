@@ -475,6 +475,43 @@ async function runSmokeTest() {
     whitelistServer.close();
     await check('company-whitelist-only', whitelistResult.items.length === 1 && whitelistResult.items[0].company === '华为', true);
 
+    // 登录/验证页零结果应明确警告，正常空结果保持原有信息日志
+    const emptyPageServer = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(req.url.startsWith('/login')
+        ? '<html><body><p>请登录后查看</p></body></html>'
+        : '<html><body><p>暂无相关内容</p></body></html>');
+    });
+    await new Promise((resolve) => emptyPageServer.listen(0, '127.0.0.1', resolve));
+    const emptyPagePort = emptyPageServer.address().port;
+    const emptyPagePlatform = {
+      id: 'empty-page-test',
+      name: '空结果测试',
+      type: 'search',
+      parser: 'html',
+      authority: 1,
+      enabled: true
+    };
+    const loginPageLogs = [];
+    await runSync({
+      keywords: ['辞职'],
+      platforms: [{ ...emptyPagePlatform, url: `http://127.0.0.1:${emptyPagePort}/login?q={keyword}` }],
+      exclusions: [],
+      since: Date.now() - 24 * 60 * 60 * 1000,
+      onLog: (level, message) => loginPageLogs.push({ level, message })
+    });
+    const normalEmptyLogs = [];
+    await runSync({
+      keywords: ['辞职'],
+      platforms: [{ ...emptyPagePlatform, url: `http://127.0.0.1:${emptyPagePort}/empty?q={keyword}` }],
+      exclusions: [],
+      since: Date.now() - 24 * 60 * 60 * 1000,
+      onLog: (level, message) => normalEmptyLogs.push({ level, message })
+    });
+    emptyPageServer.close();
+    await check('login-page-zero-warning', loginPageLogs.some((entry) => entry.level === 'warn' && entry.message.includes('疑似登录或验证页')), true);
+    await check('normal-empty-not-warning', !normalEmptyLogs.some((entry) => entry.level === 'warn') && normalEmptyLogs.some((entry) => entry.level === 'info' && entry.message.includes('返回 0 条')), true);
+
     await evalPage(`(() => { const el = document.querySelector('#manualRange'); el.value = '168'; el.dispatchEvent(new Event('change')); return el.value; })()`);
     await wait(300);
     await performSync('manual');
@@ -690,10 +727,10 @@ async function runSmokeTest() {
     // 添加并修改自定义网站
     await evalPage(`document.querySelector('#btnAddPlatform').click()`);
     await wait(200);
-    await evalPage(`(() => { document.querySelector('#platformName').value = '测试自定义网站'; document.querySelector('#platformType').value = 'html'; document.querySelector('#platformUrl').value = 'https://example.com/news'; document.querySelector('#platformAuthority').value = '6.6'; })()`);
+    await evalPage(`(() => { document.querySelector('#platformName').value = '测试自定义网站'; document.querySelector('#platformType').value = 'html'; document.querySelector('#platformUrl').value = '  \`"https://example.com/news"\`  '; document.querySelector('#platformAuthority').value = '6.6'; })()`);
     await evalPage(`document.querySelector('#btnPlatformSave').click()`);
     await wait(500);
-    await check('platform-added', `state.platforms.some((platform) => platform.name === '测试自定义网站' && platform.authority === 6.6)`, true);
+    await check('platform-added', `state.platforms.some((platform) => platform.name === '测试自定义网站' && platform.url === 'https://example.com/news' && platform.authority === 6.6)`, true);
     await evalPage(`document.querySelector('.platform-row:last-child [data-action="platform-edit"]').click()`);
     await wait(200);
     await evalPage(`(() => { document.querySelector('#platformName').value = '测试自定义站点'; document.querySelector('#platformAuthority').value = '7.7'; })()`);

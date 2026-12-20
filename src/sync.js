@@ -451,6 +451,11 @@ async function runSync({ keywords, companies = [], platforms = [], exclusions = 
               rows = provider.parser === 'so' ? parseSoHtml(response.text) : parseGenericHtml(response.text, url);
             }
 
+            if (!rows.length && detectLoginRequired(response.text)) {
+              log('warn', `${provider.name} · “${keyword}” 疑似登录或验证页，未获取到真实结果；请检查平台地址或登录状态`);
+              return;
+            }
+
             let hit = 0;
             let resolved = 0;
             for (const row of rows) {

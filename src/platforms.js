@@ -111,7 +111,10 @@ function normalizePlatform(input, existing) {
   const type = previous && previous.builtin
     ? previous.type
     : PLATFORM_TYPES.has(input.type) ? input.type : 'html';
-  const url = String(input.url || '').trim();
+  const url = String(input.url || '')
+    .trim()
+    .replace(/^[\s`"'“”‘’]+/, '')
+    .replace(/[\s`"'“”‘’]+$/, '');
   const name = String(input.name || '').trim().slice(0, 40);
 
   if (!name) throw new Error('平台名称不能为空');

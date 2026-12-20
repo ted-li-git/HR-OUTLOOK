@@ -450,6 +450,27 @@
           <p class="setting-foot">在弹出窗口完成登录或验证后关闭窗口即可生效；如提示登录失效，重新登录一次即可。</p>
         </section>
 
+        <section class="panel setting-panel" id="settingsDebug">
+          <div class="panel-head">
+            <div>
+              <h3>调试模式</h3>
+              <p class="panel-hint">开启后在本目录生成 Runlog.log，记录带时间和日志类型的完整运行过程</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btnOpenRunLog">打开日志文件</button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <span class="setting-label">记录详细运行日志</span>
+              <p class="setting-desc">格式：[时间] [INFO / WARNING / ERROR] 日志内容；超过 10MB 自动轮转为 Runlog.log.old</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="debugMode" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </label>
+          </div>
+          <p class="setting-foot" id="runLogPath"></p>
+        </section>
+
         <section class="panel setting-panel about-panel">
           <div class="about-main">
             <div class="about-logo">

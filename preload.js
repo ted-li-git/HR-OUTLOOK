@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('hrOutlook', {
   loginSession: (key) => ipcRenderer.invoke('session:login', key),
   logoutSession: (key) => ipcRenderer.invoke('session:logout', key),
   sessionStatus: () => ipcRenderer.invoke('session:status'),
+  openRunLog: () => ipcRenderer.invoke('debug:open-log'),
   deleteItem: (id) => ipcRenderer.invoke('items:delete', id),
   setFavorite: (id, favorite) => ipcRenderer.invoke('items:favorite', { id, favorite }),
   batchFavorite: (ids, favorite) => ipcRenderer.invoke('items:batch-favorite', { ids, favorite }),

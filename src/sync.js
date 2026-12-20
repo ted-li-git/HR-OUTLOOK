@@ -380,8 +380,9 @@ function buildItem(raw, keywords, provider, companies, companyOnly = false) {
 /**
  * 执行一次同步检索。高权威平台先进入任务队列，资料也按权威值优先排序。
  */
-async function runSync({ keywords, companies = [], platforms = [], exclusions = [], since, onLog }) {
+async function runSync({ keywords, companies = [], platforms = [], exclusions = [], since, onLog, onDebug }) {
   const log = typeof onLog === 'function' ? onLog : () => {};
+  const debug = typeof onDebug === 'function' ? onDebug : () => {};
   const collected = [];
   const stats = new Map();
   const isExcluded = createExclusionMatcher(exclusions);
@@ -428,7 +429,9 @@ async function runSync({ keywords, companies = [], platforms = [], exclusions = 
         tasks.push(async () => {
           try {
             const url = provider.url.replaceAll('{keyword}', encodeURIComponent(keyword));
+            debug(`请求 ${provider.name}：${url}`);
             const response = await fetchRaw(url, sessionKey);
+            debug(`${provider.name} 响应 HTTP ${response.status}`);
             if (response.status === 432 || response.status === 401) {
               throw new Error('登录态已失效，请在「设置 → 社交平台登录」重新登录');
             }
@@ -464,6 +467,7 @@ async function runSync({ keywords, companies = [], platforms = [], exclusions = 
             log('info', `${provider.name}（权威 ${provider.authority}）·“${keyword}”返回 ${rows.length} 条，命中 ${hit} 条`);
           } catch (err) {
             log('warn', `${provider.name} · “${keyword}” 检索失败：${err.message}`);
+            debug(`${provider.name} “${keyword}” 异常：${err.stack || err.message}`);
           } finally {
             if (provider.delay) await sleep(provider.delay);
           }
@@ -474,6 +478,7 @@ async function runSync({ keywords, companies = [], platforms = [], exclusions = 
 
     tasks.push(async () => {
       try {
+        debug(`请求 ${provider.name}：${provider.url}`);
         const content = await fetchText(provider.url);
         const rows = provider.type === 'feed' ? parseFeed(content) : parseGenericHtml(content, provider.url);
         let hit = 0;
@@ -485,8 +490,10 @@ async function runSync({ keywords, companies = [], platforms = [], exclusions = 
           }
         }
         log('info', `${provider.name}（权威 ${provider.authority}）最新 ${rows.length} 条中命中 ${hit} 条`);
+        debug(`${provider.name} 解析 ${rows.length} 条，命中 ${hit} 条`);
       } catch (err) {
         log('warn', `${provider.name} 内容获取失败：${err.message}`);
+        debug(`${provider.name} 获取异常：${err.stack || err.message}`);
       }
     });
   }
@@ -516,6 +523,7 @@ async function runSync({ keywords, companies = [], platforms = [], exclusions = 
     if (b.authority !== a.authority) return b.authority - a.authority;
     return (b.pubDate || 0) - (a.pubDate || 0);
   });
+  debug(`同步汇总：采集 ${collected.length} 条，去重后 ${items.length} 条，历史排除 ${excluded} 条`);
   return { items, stats: [...stats.entries()], excluded };
 }
 

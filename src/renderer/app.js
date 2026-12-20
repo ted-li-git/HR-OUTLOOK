@@ -540,6 +540,10 @@ function renderSettings() {
   const rangeSelect = $('manualRange');
   if (rangeSelect.value !== manualRange) rangeSelect.value = manualRange;
   rangeSelect.disabled = Boolean(state.syncing);
+  $('debugMode').checked = settings.debugMode === true;
+  $('runLogPath').textContent = state.paths.runLogFile
+    ? `日志文件：${state.paths.runLogFile}`
+    : '';
   $('aboutVersion').textContent = `版本：v${state.version || '1.2.0'}`;
 
   const editingConfig = [$('keywordEditor'), $('companyEditor')].includes(document.activeElement);
@@ -1111,6 +1115,15 @@ function bindEvents() {
     const hours = Number(event.target.value) || 168;
     await saveSettings({ manualRangeHours: hours });
     toast(`手动同步范围已设为${describeRange(hours)}`, 'success');
+  });
+  $('debugMode').addEventListener('change', async (event) => {
+    const on = event.target.checked;
+    await saveSettings({ debugMode: on });
+    toast(on ? '调试模式已开启，详细日志写入 Runlog.log' : '调试模式已关闭', 'success');
+  });
+  $('btnOpenRunLog').addEventListener('click', async () => {
+    const result = await api.openRunLog();
+    if (result && !result.ok) toast(result.error || '无法打开日志文件', 'error');
   });
   $('btnGoAutoSync').addEventListener('click', () => {
     setView('settings');

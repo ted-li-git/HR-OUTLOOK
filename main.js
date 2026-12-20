@@ -7,6 +7,7 @@ const fs = require('fs');
 const { Store } = require('./src/store');
 const { runSync } = require('./src/sync');
 const { LOGIN_SESSIONS, SESSION_PARTITIONS } = require('./src/platforms');
+const runLog = require('./src/runlog');
 
 const isSmokeTest = process.argv.includes('--smoke');
 const CHECK_INTERVAL = 30 * 1000;
@@ -63,7 +64,8 @@ function snapshot() {
     tags: store.getTags(),
     paths: {
       keywordFile: store.keywordFile,
-      dataDir: store.dataDir
+      dataDir: store.dataDir,
+      runLogFile: runLogFile()
     },
     version: app.getVersion(),
     syncing,
@@ -192,7 +194,21 @@ async function checkForUpdates() {
 }
 
 function log(level, message) {
+  runLog.write(level, message);
   return store.addLog(level, message);
+}
+
+/** 详细运行过程：仅在调试模式开启时写入 Runlog.log */
+function debug(message) {
+  runLog.write('info', message);
+}
+
+function runLogFile() {
+  return path.join(store.appDir, 'Runlog.log');
+}
+
+function applyRunLog() {
+  runLog.setup({ file: runLogFile(), on: store.getSettings().debugMode });
 }
 
 function describeRange(hours) {
@@ -254,6 +270,8 @@ async function performSync(trigger, manualHours) {
 
   log('info', `开始${trigger === 'auto' ? '自动' : '手动'}同步：${keywords.length} 个关键词，${usablePlatforms.length} 个平台按权威值优先检索${trigger === 'manual' ? `，范围${describeRange(rangeHours)}` : ''}`);
 
+  debug(`同步参数：触发方式 ${trigger}，时间起点 ${new Date(since).toISOString()}，关键词 [${keywords.join('、')}]，公司 [${keywordConfig.companies.join('、') || '未限制'}]，平台 [${usablePlatforms.map((item) => item.name).join('、')}]`);
+
   try {
     const result = await runSync({
       keywords,
@@ -261,6 +279,7 @@ async function performSync(trigger, manualHours) {
       platforms: usablePlatforms,
       exclusions: store.getExclusions(),
       since,
+      onDebug: debug,
       onLog: (level, message) => {
         log(level, message);
         broadcast();
@@ -283,6 +302,7 @@ async function performSync(trigger, manualHours) {
     return { ok: true, added, merged, purged, total: result.items.length };
   } catch (err) {
     log('error', `同步失败：${err.message}`);
+    debug(`同步异常堆栈：${err.stack || err.message}`);
     return { ok: false, error: err.message };
   } finally {
     syncing = false;
@@ -369,6 +389,10 @@ if (!gotLock) {
     const dataDir = customDataDir || app.getPath('userData');
     // 指定数据目录（自动化测试）时关键词文件也放到该目录，避免污染应用目录
     store = new Store({ dataDir, appDir: customDataDir || appDir }).init();
+    applyRunLog();
+    debug(`应用启动：版本 v${app.getVersion()}，运行模式 ${app.isPackaged ? '打包版' : '开发版'}，应用目录 ${appDir}，数据目录 ${dataDir}`);
+    debug(`初始设置：${JSON.stringify(store.getSettings())}`);
+    debug(`已加载平台 ${store.getPlatforms().length} 个，资料 ${store.getItems().length} 条`);
     launchAt = Date.now();
 
     store.addLog('info', `应用启动，关键词文件：${store.keywordFile}`);
@@ -688,6 +712,33 @@ async function runSmokeTest() {
     await evalPage(`document.querySelector('#aboutVersion').scrollIntoView({ block: 'center' })`);
     await wait(300);
     await captureSmoke('about');
+
+    // 调试模式：开启后在本目录写入带时间戳和级别的 Runlog.log，关闭后停止写入
+    await evalPage(`(() => { const el = document.querySelector('#debugMode'); el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); return el.checked; })()`);
+    await wait(500);
+    await check('debug-mode-on', `state.settings.debugMode`, true);
+    log('info', '调试模式自检：INFO 级别');
+    log('warn', '调试模式自检：WARNING 级别');
+    log('error', '调试模式自检：ERROR 级别');
+    debug('调试模式自检：详细运行过程');
+    await wait(200);
+    const runLogPath = runLogFile();
+    const runLogContent = fs.existsSync(runLogPath) ? fs.readFileSync(runLogPath, 'utf8') : '';
+    await check('runlog-file-created', fs.existsSync(runLogPath), true);
+    await check('runlog-timestamp-format', /\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\] \[INFO\]/.test(runLogContent), true);
+    await check('runlog-warning-level', /\[WARNING\] 调试模式自检：WARNING 级别/.test(runLogContent), true);
+    await check('runlog-error-level', /\[ERROR\] 调试模式自检：ERROR 级别/.test(runLogContent), true);
+    await check('runlog-debug-detail', runLogContent.includes('调试模式自检：详细运行过程'), true);
+
+    await evalPage(`(() => { const el = document.querySelector('#debugMode'); el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); return el.checked; })()`);
+    await wait(400);
+    await check('debug-mode-off', `state.settings.debugMode`, false);
+    const sizeAfterDisable = fs.statSync(runLogPath).size;
+    log('info', '调试关闭后不应写入的日志');
+    debug('调试关闭后不应写入的详细日志');
+    await wait(200);
+    await check('runlog-stops-when-off', fs.statSync(runLogPath).size === sizeAfterDisable, true);
+
     if (failedChecks) throw new Error(`${failedChecks} 项自动化断言失败`);
     console.log('[smoke] ok');
   } catch (err) {
@@ -810,6 +861,8 @@ function registerIpc() {
 
   ipcMain.handle('settings:update', (_event, patch) => {
     store.updateSettings(patch || {});
+    applyRunLog();
+    debug(`设置已更新：${JSON.stringify(patch || {})}`);
     broadcast();
     return { ok: true, settings: store.getSettings() };
   });
@@ -885,6 +938,19 @@ function registerIpc() {
     }
     await shell.openExternal(url);
     return { ok: true };
+  });
+
+  ipcMain.handle('debug:open-log', async () => {
+    try {
+      const file = runLogFile();
+      if (!fs.existsSync(file)) {
+        fs.writeFileSync(file, '', 'utf8');
+      }
+      const result = await shell.openPath(file);
+      return result ? { ok: false, error: result } : { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
   });
 }
 
